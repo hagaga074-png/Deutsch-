@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deutsch sprechen</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f4efe6;color:#222;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+header{padding:14px 16px 8px;background:#1f2937;color:#fff}
+h1{margin:0 0 8px;font-size:20px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.chip{border:1px solid #cbbfa8;background:#fff;color:#222;border-radius:18px;padding:7px 12px;font-size:15px;cursor:pointer}
+header .chip{background:#374151;color:#fff;border-color:#4b5563}
+.chip.on{background:#f59e0b;color:#111;border-color:#f59e0b;font-weight:700}
+#lvlinfo{font-size:13px;opacity:.85;margin:2px 0 4px}
+#log{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:92%;padding:10px 12px;border-radius:14px;line-height:1.5;font-size:17px}
+.bot{background:#fff;align-self:flex-start;border:1px solid #e3dac8}
+.me{background:#fde68a;align-self:flex-end}
+.de{direction:ltr;text-align:left;font-size:19px;font-weight:600}
+.ar{font-size:15px;color:#444;margin-top:6px}
+.fix{margin-top:6px;padding:6px 8px;background:#fee2e2;border-radius:8px;font-size:15px}
+.ok{background:#dcfce7}
+.sys{align-self:center;font-size:13px;color:#666;text-align:center}
+footer{padding:10px 12px 14px;background:#fff;border-top:1px solid #e3dac8}
+#status{text-align:center;font-size:14px;color:#555;min-height:20px;margin-bottom:6px}
+.ctl{display:flex;gap:8px;align-items:center}
+#mic{flex:0 0 auto;width:72px;height:72px;border-radius:50%;border:0;background:#dc2626;color:#fff;font-size:30px;cursor:pointer}
+#mic.rec{background:#16a34a;animation:p 1s infinite}
+@keyframes p{50%{box-shadow:0 0 0 12px rgba(22,163,74,.25)}}
+#txt{flex:1;min-width:0;padding:12px;font-size:16px;border:1px solid #ccc;border-radius:10px;direction:ltr}
+#send{padding:12px 14px;border:0;border-radius:10px;background:#1f2937;color:#fff;font-size:15px}
+.small{font-size:13px;color:#666;margin-top:8px;text-align:center}
+label{font-size:14px}
+</style>
+</head>
+<body>
+<header>
+<h1>🇩🇪 <span data-i="title"></span></h1>
+<div class="row"><label>🌐 <select id="uil"><option value="ar">العربية</option><option value="de">Deutsch</option></select></label> <label>✏️ <span data-i="corrlang"></span> <select id="corr"><option value="ar">العربية</option><option value="de">Deutsch</option></select></label></div>
+<div class="row" id="levels"></div>
+<div id="lvlinfo"></div>
+<div class="row" id="topics"></div>
+<div id="lvlinfo2" data-i="topicnote" style="font-size:12px;opacity:.7"></div>
+</header>
+<div id="log"></div>
+<footer>
+<div id="status"></div>
+<div class="ctl">
+<button id="mic" type="button" data-ia="mic">🎤</button>
+<input id="txt" type="text" data-ip="typeph" autocomplete="off">
+<button id="send" type="button" data-i="send"></button>
+</div>
+<div class="row" style="justify-content:center">
+<label><input type="checkbox" id="auto" checked> <span data-i="auto"></span></label>
+<label><input type="checkbox" id="gtts" checked> <span data-i="gtts"></span></label>
+<label><input type="checkbox" id="showtr" checked> <span data-i="showtr"></span></label>
+</div>
+<div class="row" style="justify-content:center"><input id="key" type="password" data-ip="keyph" style="flex:1;padding:8px;border:1px solid #ccc;border-radius:8px;direction:ltr;font-size:14px"><button id="savekey" type="button" class="chip" data-i="save"></button></div>
+<div class="small" id="support"></div>
+</footer>
+<script>
+const LEVELS={
+A1:{rate:0.7,
+ rules:"CEFR A1 ONLY. Maximum 8 words per sentence, maximum 2 sentences total. Only present tense. Only the most basic ~600 words (greetings, family, food, numbers, daily life). No subordinate clauses, no Perfekt, no Konjunktiv, no idioms. Ask exactly one very simple question."},
+A2:{rate:0.8,
+ rules:"CEFR A2 ONLY. Maximum 12 words per sentence, maximum 3 sentences. Present tense and simple Perfekt only. Everyday vocabulary. Only simple conjunctions (und, aber, weil, denn). No Konjunktiv II, no Passiv, no relative clauses. Ask one simple question."},
+B1:{rate:0.9,
+ rules:"CEFR B1. Sentences up to 18 words, up to 4 sentences. Use Perfekt, Präteritum of common verbs, Futur, Nebensätze (weil, dass, wenn, obwohl) and simple Konjunktiv II (würde, hätte). Everyday and work topics, ask for opinions and experiences."},
+B2:{rate:1.0,
+ rules:"CEFR B2. Natural, fluent German with complex sentences, Passiv, Konjunktiv I and II, Relativsätze, abstract vocabulary, common idioms. Up to 5 sentences. Encourage argumentation and discussion."},
+C1:{rate:1.0,
+ rules:"CEFR C1. Sophisticated native-like German: nuanced vocabulary, idioms, Nominalstil, subtle register, complex syntax, abstract and professional topics. Challenge the learner with follow-up questions that demand precise argumentation."}
+};
+const TOPICS_T={ar:["💬 حر (الافتراضي)","التعارف","🎭 مطعم: اطلب شنيتسل","🎭 اسأل عن الطريق في ميونخ","🎭 سوق الكريسماس","🎭 عند الدكتور","🎭 مقابلة شغل","🎭 المطار والسفر","🎭 التسوق","🎭 الشقة والجيران","💬 نقاش وآراء","🗣️ قصة وحكي"],
+de:["💬 Frei (Standard)","Kennenlernen","🎭 Restaurant: Schnitzel bestellen","🎭 Nach dem Weg fragen (München)","🎭 Weihnachtsmarkt","🎭 Beim Arzt","🎭 Vorstellungsgespräch","🎭 Flughafen und Reisen","🎭 Einkaufen","🎭 Wohnung und Nachbarn","💬 Diskussion und Meinungen","🗣️ Geschichten erzählen"]};
+const T={ar:{title:"تكلم ألماني",corrlang:"التصحيح بـ",topicnote:"المواضيع اختيارية. الوضع الحر هو الأساسي.",mic:"تكلم",typeph:"أو اكتب بالألماني…",send:"إرسال",auto:"المايك يفتح تلقائي بعد ما يخلص كلام",gtts:"صوت Gemini الطبيعي (لو المفتاح موجود)",showtr:"اعرض الترجمة بالعربي",keyph:"مفتاح Gemini المجاني (اختياري، أحسن استقرار)",save:"حفظ",
+lv_A1:"مبتدئ",lv_A2:"أساسي",lv_B1:"متوسط",lv_B2:"فوق المتوسط",lv_C1:"متقدم",
+ld_A1:"جمل قصيرة جدًا (٤–٨ كلمات)، مضارع فقط، كلمات أساسية جدًا",ld_A2:"جمل بسيطة (حتى ١٢ كلمة)، مضارع وPerfekt بسيط، مفردات يومية",ld_B1:"جمل متوسطة، ماضي ومستقبل، آراء وتجارب",ld_B2:"جمل مركبة، مفردات أوسع، نقاش وحجج",ld_C1:"ألماني طبيعي متقدم، تعابير واصطلاحات، مواضيع مجردة",
+lvchg:"تم تغيير المستوى إلى ",restart:". ابدأ من جديد.",topicis:"الموضوع: ",busy:"الخدمة المجانية مشغولة. حط مفتاح Gemini المجاني (تحت) عشان يشتغل دايمًا",speaking:"🔊 بيتكلم…",ttsoff:"صوت Gemini وصل للحد اليومي المجاني أو مش متاح. هكمل بصوت المتصفح.",thinking:"⏳ بيفكر…",fixok:"✅ جملتك صح",press:"اضغط 🎤 وتكلم",neterr:"حصلت مشكلة في الاتصال",again:"جرب تاني.",listen:"🎙️ بسمعك… اتكلم ألماني",micblocked:"المايك مقفول: اسمح للمتصفح بالمايك من إعدادات الموقع",nospeech:"مسمعتش حاجة. اضغط 🎤 وجرب تاني",micerr:"خطأ في المايك: ",nosr:"المتصفح ده مش بيدعم التعرف على الصوت. افتح Chrome أو اكتب تحت.",srok:"المايك شغال على Chrome. لازم تسمح للمايك لما المتصفح يسأل.",srno:"المتصفح ده مش بيدعم المايك، افتح الصفحة من Chrome. تقدر تكتب بالألماني تحت.",keysaved:"اتحفظ المفتاح ✅",intro:"اختار مستواك، وبعدين اضغط ▶ وتكلم. الموضوع اختياري.",start:"▶ ابدأ المحادثة"},
+de:{title:"Deutsch sprechen",corrlang:"Korrektur auf",topicnote:"Themen sind optional. Freies Gespräch ist Standard.",mic:"Sprechen",typeph:"Oder auf Deutsch tippen…",send:"Senden",auto:"Mikrofon öffnet sich automatisch nach der Antwort",gtts:"Natürliche Gemini-Stimme (mit Schlüssel)",showtr:"Arabische Übersetzung anzeigen",keyph:"Kostenloser Gemini-Schlüssel (optional, stabiler)",save:"Speichern",
+lv_A1:"Anfänger",lv_A2:"Grundlagen",lv_B1:"Mittelstufe",lv_B2:"Gehobene Mittelstufe",lv_C1:"Fortgeschritten",
+ld_A1:"Sehr kurze Sätze (4–8 Wörter), nur Präsens, Grundwortschatz",ld_A2:"Einfache Sätze (bis 12 Wörter), Präsens und einfaches Perfekt, Alltagswörter",ld_B1:"Mittellange Sätze, Vergangenheit und Zukunft, Meinungen und Erfahrungen",ld_B2:"Komplexe Sätze, größerer Wortschatz, Diskussion und Argumente",ld_C1:"Fortgeschrittenes, natürliches Deutsch, Redewendungen, abstrakte Themen",
+lvchg:"Niveau geändert: ",restart:". Neustart.",topicis:"Thema: ",busy:"Der kostenlose Dienst ist ausgelastet. Trage unten deinen kostenlosen Gemini-Schlüssel ein, damit es immer klappt.",speaking:"🔊 spricht…",ttsoff:"Die Gemini-Stimme hat das kostenlose Tageslimit erreicht oder ist nicht verfügbar. Es geht mit der Browser-Stimme weiter.",thinking:"⏳ denkt nach…",fixok:"✅ Dein Satz ist richtig",press:"Drücke 🎤 und sprich",neterr:"Verbindungsproblem",again:"Versuche es noch einmal.",listen:"🎙️ ich höre zu… sprich Deutsch",micblocked:"Mikrofon gesperrt: erlaube es in den Website-Einstellungen",nospeech:"Nichts gehört. Drücke 🎤 und versuche es noch einmal",micerr:"Mikrofonfehler: ",nosr:"Dieser Browser kann keine Spracherkennung. Öffne Chrome oder tippe unten.",srok:"Das Mikrofon funktioniert in Chrome. Erlaube es, wenn der Browser fragt.",srno:"Dieser Browser unterstützt das Mikrofon nicht. Öffne die Seite in Chrome oder tippe unten auf Deutsch.",keysaved:"Schlüssel gespeichert ✅",intro:"Wähle dein Niveau, dann drücke ▶ und sprich. Ein Thema ist optional.",start:"▶ Gespräch starten"}};
+let UIL="ar",CORR="ar";
+function t(k){return T[UIL][k]}
+function applyUI(){document.documentElement.lang=UIL;document.documentElement.dir=UIL==="ar"?"rtl":"ltr";document.title=t("title");
+ document.querySelectorAll("[data-i]").forEach(e=>e.textContent=t(e.dataset.i));
+ document.querySelectorAll("[data-ip]").forEach(e=>e.placeholder=t(e.dataset.ip));
+ document.querySelectorAll("[data-ia]").forEach(e=>e.setAttribute("aria-label",t(e.dataset.ia)));
+ const sr=!!(window.SpeechRecognition||window.webkitSpeechRecognition);$("support").textContent=sr?t("srok"):t("srno")}
+const TOPIC_DE={0:"OPEN free conversation: no fixed topic. Follow wherever the learner takes the conversation, react naturally to what they say, and only suggest a new subject if they run out of things to say",1:"getting to know each other",
+2:"ROLE-PLAY: you are the waiter in a restaurant in Germany; the learner is the guest who orders food (e.g. Schnitzel)",
+3:"ROLE-PLAY: you are a passer-by in Munich; the learner asks you for directions",
+4:"ROLE-PLAY: you are a stall seller at a German Christmas market; the learner buys things",
+5:"ROLE-PLAY: you are a doctor in Germany; the learner is the patient",
+6:"ROLE-PLAY: you are the interviewer in a job interview; the learner is the applicant",
+7:"ROLE-PLAY: you are an airport/check-in employee; the learner is a traveller",
+8:"ROLE-PLAY: you are a shop assistant; the learner is a customer",
+9:"ROLE-PLAY: you are the new neighbour or landlord; the learner is looking at or living in the flat",
+10:"discussion: ask the learner's opinion on everyday or social topics and debate politely (keep complexity at the chosen level)",
+11:"storytelling: ask the learner to tell a story about their day, trip or past, and ask follow-up questions"};
+let level="A2",topic=0,history=[],busy=false,rec=null,listening=false,speaking=false;
+const $=id=>document.getElementById(id);
+const log=$("log"),statusEl=$("status");
+function setStatus(t){statusEl.textContent=t}
+function add(cls,html){const d=document.createElement("div");d.className="msg "+cls;d.innerHTML=html;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function renderPick(){
+ $("levels").innerHTML="";Object.keys(LEVELS).forEach(k=>{const b=document.createElement("button");b.type="button";b.className="chip"+(k===level?" on":"");b.textContent=k;b.onclick=()=>{level=k;history=[];renderPick();add("sys",t("lvchg")+k+" "+t("lv_"+k)+t("restart"));start()};$("levels").appendChild(b)});
+ $("lvlinfo").textContent=level+" "+t("lv_"+level)+" — "+t("ld_"+level);
+ $("topics").innerHTML="";TOPICS_T[UIL].forEach((tt,i)=>{const b=document.createElement("button");b.type="button";b.className="chip"+(i===topic?" on":"");b.textContent=tt;b.onclick=()=>{topic=i;history=[];renderPick();add("sys",t("topicis")+tt);start()};$("topics").appendChild(b)});
+}
+function system(){
+ return `You are a friendly German conversation partner and teacher for an Arabic-speaking (Egyptian) learner. The learner chose level ${level}. You MUST keep your own German strictly at this level:\n${LEVELS[level].rules}\n\nScenario: ${TOPIC_DE[topic]}. If it is a ROLE-PLAY, stay in character, start the scene yourself, and keep the scene going; correct the learner's German outside the character reply (in the correction field).\n\nYour job each turn: (1) reply in German at the level above and keep the conversation going with one question; (2) check the learner's last German message (it comes from speech recognition, so ignore punctuation and capitalisation) and, if there is a real grammar, word-choice or word-order mistake, explain it briefly in ${CORR==="ar"?"Egyptian Arabic":"very simple German (short sentences, easy words suited to level "+level+")"} and give the corrected German sentence. Judge the learner by level ${level} expectations; don't nitpick beyond it. If the message is not German or is unclear, say so in ${CORR==="ar"?"Arabic":"simple German"} and ask them to repeat.\n\nAnswer ONLY with a JSON object, no markdown: {"german":"your German reply","arabic":"Arabic translation of your reply","correction":"" or "${CORR==='ar'?'Arabic':'German'} explanation of the mistake(s) + corrected German sentence"}. If the learner made no mistake, correction must be "".`;
+}
+function parseOut(c){c=String(c).trim().replace(/^```(?:json)?|```$/g,"");const m=c.match(/\{[\s\S]*\}/);const o=JSON.parse(m?m[0]:c);if(!o.german)throw new Error("bad");return o}
+function getKey(){try{return localStorage.getItem("gkey")||""}catch(e){return window._gkey||""}}
+function setKey(k){try{localStorage.setItem("gkey",k)}catch(e){window._gkey=k}}
+async function viaGemini(msgs,key){
+ const sys=msgs[0].content;const contents=msgs.slice(1).map(m=>({role:m.role==="assistant"?"model":"user",parts:[{text:m.content}]}));
+ const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({systemInstruction:{parts:[{text:sys}]},contents,generationConfig:{temperature:0.7,responseMimeType:"application/json"}})});
+ if(!r.ok)throw new Error("Gemini HTTP "+r.status);
+ const j=await r.json();return parseOut(j.candidates[0].content.parts.map(p=>p.text).join(""));
+}
+async function viaOpenAI(url,model,msgs,auth){
+ const r=await fetch(url,{method:"POST",headers:Object.assign({"Content-Type":"application/json"},auth?{Authorization:"Bearer "+auth}:{}),body:JSON.stringify({model,messages:msgs,temperature:0.7,response_format:{type:"json_object"}})});
+ if(!r.ok)throw new Error("HTTP "+r.status);
+ const j=await r.json();if(!j.choices)throw new Error("limit");return parseOut(j.choices[0].message.content);
+}
+async function ask(userText){
+ const msgs=[{role:"system",content:system()}].concat(history.slice(-12));
+ msgs.push({role:"user",content:userText});
+ const key=getKey();const tries=[];
+ if(key)tries.push(()=>viaGemini(msgs,key));
+ tries.push(()=>viaOpenAI("https://api.llm7.io/v1/chat/completions","gpt-oss:20b",msgs,"unused"));
+ tries.push(()=>viaOpenAI("https://text.pollinations.ai/openai","openai",msgs));
+ let lastErr;
+ for(const t of tries){try{return await t()}catch(e){lastErr=e}}
+ throw new Error(key?lastErr.message:t("busy"));
+}
+function pickVoice(){const v=speechSynthesis.getVoices().filter(x=>/^de/i.test(x.lang));if(!v.length)return null;
+ const score=x=>(/natural|neural|online|enhanced|premium/i.test(x.name)?4:0)+(/google/i.test(x.name)?3:0)+(!x.localService?2:0)+(/^de[-_]DE/i.test(x.lang)?1:0);
+ return v.sort((a,b)=>score(b)-score(a))[0]}
+let actx=null,geminiOff=false,curSrc=null;
+function b64ToBytes(b){const bin=atob(b);const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u}
+async function geminiSpeak(text,key){
+ const style={A1:"slowly and clearly, like a patient teacher",A2:"slowly and clearly",B1:"at a calm natural pace",B2:"at a natural pace",C1:"at a natural native pace"}[level];
+ const r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-tts-preview:generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({contents:[{parts:[{text:"Say this in natural, warm, native German "+style+": "+text}]}],generationConfig:{responseModalities:["AUDIO"],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:"Kore"}}}}})});
+ if(!r.ok)throw new Error("tts "+r.status);
+ const j=await r.json();const p=j.candidates[0].content.parts.find(x=>x.inlineData);if(!p)throw new Error("no audio");
+ const bytes=b64ToBytes(p.inlineData.data);const n=Math.floor(bytes.length/2);const f=new Float32Array(n);const dv=new DataView(bytes.buffer);
+ for(let i=0;i<n;i++)f[i]=dv.getInt16(i*2,true)/32768;
+ actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==="suspended")await actx.resume();
+ const buf=actx.createBuffer(1,n,24000);buf.copyToChannel(f,0);
+ return new Promise(res=>{const src=actx.createBufferSource();src.buffer=buf;src.connect(actx.destination);curSrc=src;src.onended=()=>res();src.start()});
+}
+function browserSpeak(text,cb){
+ if(!("speechSynthesis" in window)){cb&&cb();return}
+ speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(text);u.lang="de-DE";const v=pickVoice();if(v)u.voice=v;u.rate=LEVELS[level].rate;
+ let done=false;const fin=()=>{if(done)return;done=true;speaking=false;cb&&cb()};
+ u.onend=fin;u.onerror=fin;setTimeout(fin,Math.max(8000,text.length*180));
+ speechSynthesis.speak(u);
+}
+async function speak(text,cb){
+ speaking=true;setStatus(t("speaking"));
+ try{if(curSrc)curSrc.stop()}catch(e){}
+ const key=getKey();
+ if(key&&$("gtts").checked&&!geminiOff){
+  try{await geminiSpeak(text,key);speaking=false;cb&&cb();return}
+  catch(e){if(/429|403|404/.test(e.message)){geminiOff=true;add("sys",t("ttsoff"))}}
+ }
+ browserSpeak(text,cb);
+}
+async function turn(userText,first){
+ if(busy)return;busy=true;stopRec();
+ if(!first)add("me ","<div class='de'>"+esc(userText)+"</div>");
+ setStatus(t("thinking"));
+ try{
+  const o=await ask(first?"(Start the conversation now with a short greeting and your first question. The learner has not said anything yet.)":userText);
+  history.push({role:"user",content:first?"(start)":userText});history.push({role:"assistant",content:o.german});
+  let h="<div class='de'>"+esc(o.german)+"</div>";
+  if($("showtr").checked&&o.arabic)h+="<div class='ar' dir='rtl'>"+esc(o.arabic)+"</div>";
+  if(!first){h+= o.correction?"<div class='fix' dir='auto'>✏️ "+esc(o.correction)+"</div>":"<div class='fix ok'>"+t("fixok")+"</div>"}
+  add("bot",h);
+  busy=false;
+  speak(o.german,()=>{setStatus(t("press"));if($("auto").checked)startRec()});
+ }catch(e){busy=false;setStatus("");add("sys",t("neterr")+" ("+esc(e.message)+"). "+t("again"))}
+}
+function start(){turn("",true)}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function startRec(){
+ if(!SR||listening||busy)return;
+ speechSynthesis.cancel();try{if(curSrc)curSrc.stop()}catch(e){}
+ rec=new SR();rec.lang="de-DE";rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;
+ let finalText="",interim="";
+ rec.onstart=()=>{listening=true;$("mic").classList.add("rec");setStatus(t("listen"))};
+ rec.onresult=e=>{interim="";for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)finalText+=t;else interim+=t}setStatus("🎙️ "+(finalText+interim))};
+ rec.onerror=e=>{listening=false;$("mic").classList.remove("rec");if(e.error==="not-allowed"||e.error==="service-not-allowed")setStatus(t("micblocked"));else if(e.error==="no-speech")setStatus(t("nospeech"));else setStatus(t("micerr")+e.error)};
+ rec.onend=()=>{listening=false;$("mic").classList.remove("rec");const t=(finalText||"").trim();if(t)turn(t)};
+ try{rec.start()}catch(e){}
+}
+function stopRec(){try{rec&&rec.abort()}catch(e){}listening=false;$("mic").classList.remove("rec")}
+$("mic").onclick=()=>{if(!SR){setStatus(t("nosr"));return}if(listening){try{rec.stop()}catch(e){}}else startRec()};
+$("send").onclick=()=>{const t=$("txt").value.trim();if(t){$("txt").value="";turn(t)}};
+$("txt").addEventListener("keydown",e=>{if(e.key==="Enter")$("send").onclick()});
+if("speechSynthesis" in window)speechSynthesis.onvoiceschanged=()=>{};
+$("key").value=getKey();$("savekey").onclick=()=>{setKey($("key").value.trim());setStatus(t("keysaved"))};
+renderPick();
+$("log").insertAdjacentHTML("beforeend","");
+const go=document.createElement("button");go.type="button";go.className="chip on";go.style.alignSelf="center";go.onclick=()=>{go.remove();start()};
+const intro=document.createElement("div");intro.className="msg sys";
+function paintIntro(){intro.textContent=t("intro");go.textContent=t("start")}
+log.appendChild(intro);log.appendChild(go);
+$("uil").onchange=()=>{UIL=$("uil").value;applyUI();renderPick();paintIntro()};
+$("corr").onchange=()=>{CORR=$("corr").value;history=[]};
+applyUI();paintIntro();
+</script>
+</body>
+</html>
