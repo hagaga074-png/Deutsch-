@@ -133,12 +133,13 @@ async function ask(userText){
  const msgs=[{role:"system",content:system()}].concat(history.slice(-12));
  msgs.push({role:"user",content:userText});
  const key=getKey();const tries=[];
- if(key)tries.push(()=>viaGemini(msgs,key));
- tries.push(()=>viaOpenAI("https://api.llm7.io/v1/chat/completions","gpt-oss:20b",msgs,"unused"));
- tries.push(()=>viaOpenAI("https://text.pollinations.ai/openai","openai",msgs));
- let lastErr;
- for(const t of tries){try{return await t()}catch(e){lastErr=e}}
- throw new Error(key?lastErr.message:t("busy"));
+ if(key)tries.push(["Gemini",async()=>{try{return await viaGemini(msgs,key)}catch(e){if(/429|500|503/.test(e.message)){await new Promise(r=>setTimeout(r,2500));return await viaGemini(msgs,key)}throw e}}]);
+ tries.push(["llm7",()=>viaOpenAI("https://api.llm7.io/v1/chat/completions","gpt-oss:20b",msgs,"unused")]);
+ tries.push(["Pollinations",()=>viaOpenAI("https://text.pollinations.ai/openai","openai",msgs)]);
+ const errs=[];
+ for(const [n,f] of tries){try{return await f()}catch(e){errs.push(n+": "+e.message)}}
+ const err=new Error((UIL==="ar"?"فشل الرد النصي (الدردشة) - ":"Textantwort (Chat) fehlgeschlagen - ")+errs.join(" | ")+(key?"":(" - "+t("busy"))));
+ throw err;
 }
 function pickVoice(){const v=speechSynthesis.getVoices().filter(x=>/^de/i.test(x.lang));if(!v.length)return null;
  const score=x=>(/natural|neural|online|enhanced|premium/i.test(x.name)?4:0)+(/google/i.test(x.name)?3:0)+(!x.localService?2:0)+(/^de[-_]DE/i.test(x.lang)?1:0);
@@ -170,7 +171,7 @@ async function speak(text,cb){
  const key=getKey();
  if(key&&$("gtts").checked&&!geminiOff){
   try{await geminiSpeak(text,key);speaking=false;cb&&cb();return}
-  catch(e){if(/429|403|404/.test(e.message)){geminiOff=true;add("sys",t("ttsoff"))}}
+  catch(e){geminiOff=true;setTimeout(()=>{geminiOff=false},90000);console.log("voice fallback",e.message)}
  }
  browserSpeak(text,cb);
 }
@@ -187,7 +188,7 @@ async function turn(userText,first){
   add("bot",h);
   busy=false;
   speak(o.german,()=>{setStatus(t("press"));if($("auto").checked)startRec()});
- }catch(e){busy=false;setStatus("");add("sys",t("neterr")+" ("+esc(e.message)+"). "+t("again"))}
+ }catch(e){busy=false;setStatus("");add("sys","⚠️ "+esc(e.message)+" . "+t("again"))}
 }
 function start(){turn("",true)}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
